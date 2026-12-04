@@ -5,7 +5,7 @@
   <id>ai.storyteller.gridcraft</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT OR Apache-2.0</project_license>
-  <name>GridCraft</name>
+  <name>Mirai Calc</name>
   <summary>Calculate, analyse and chart data in workbooks</summary>
   <developer id="ai.storyteller">
     <name>Learning Machines LLC</name>
