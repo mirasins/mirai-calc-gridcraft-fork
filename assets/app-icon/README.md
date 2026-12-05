@@ -27,4 +27,14 @@ ID and `packaging/linux/ai.storyteller.gridcraft.desktop`.
 ## Regenerate
 
 Replace the masters (`gridcraft.svg`, `gridcraft-1024.png`), then run `packaging/icons.sh`. It needs
-Python 3 with Pillow.
+Python 3 with Pillow. The same script also refreshes the nightly derivatives.
+
+## Nightly channel
+
+The nightly (`nightly-v1`) files are a separate set from the Mirai Calc icon above.
+`gridcraft-nightly.svg` is their vector master. `packaging/nightly-icons.py` renders every frame
+from it at its own size (never an upscale) and packs the nine-frame ICO and the eleven-slot ICNS;
+it uses `resvg` when present, else a headless Chrome. Each output's SHA-256, the palette and the
+method are recorded in [`nightly-provenance.json`](nightly-provenance.json), and
+`python3 packaging/nightly-icons.py --check` verifies the committed files still match it. The app
+names the channel in text (`Mirai Calc Nightly`, window id `ai.storyteller.gridcraft.nightly-v1`).

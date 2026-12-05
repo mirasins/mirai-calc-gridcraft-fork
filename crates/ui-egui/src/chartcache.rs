@@ -333,7 +333,8 @@ mod tests {
         let mut h = egui_kittest::Harness::builder()
             .with_size(vec2(1400.0, 900.0))
             .with_context_setup(|ctx| {
-                ctx.set_fonts(crate::theme::pinned_font_definitions());
+                crate::framework::install_headless(ctx);
+                craft_ui::fonts::load(ctx, crate::theme::pinned_font_definitions());
                 crate::theme::apply(ctx, false);
             })
             .build_ui_state(

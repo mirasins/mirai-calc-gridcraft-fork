@@ -12,7 +12,7 @@
 //!   and saving, reloading or recalculating never panics either;
 //! - a non-undoable command never changes cell content (it would be lost to undo);
 //! - the structure stays valid: active sheet in range, sheet and table names valid and unique,
-//!   merges and tables on the sheet and not overlapping, legacy arrays anchored at their
+//!   merges and tables on the sheet and not overlapping (nor a merge inside a table), legacy arrays anchored at their
 //!   top-left cell, the selection on the sheet;
 //! - a full recalculation from scratch gives the values the incremental recalculation left
 //!   (catches stale dependency graphs);
@@ -487,6 +487,10 @@ fn structure_problem(wb: &Workbook, sel: &gridcraft_engine::Selection) -> Option
             if let Some(o) = sh.tables.iter().skip(k + 1).find(|o| overlaps(&t.range, &o.range)) {
                 return Some(format!("{}: tables `{}` ({}) and `{}` ({}) overlap", sh.name, t.name, t.range, o.name, o.range));
             }
+            // Excel removes a table that holds a merged cell when it opens the file.
+            if let Some(m) = sh.merges.iter().find(|m| overlaps(&t.range, m)) {
+                return Some(format!("{}: table `{}` ({}) holds merged cells {m}", sh.name, t.name, t.range));
+            }
         }
     }
     if sel.ranges.is_empty() || !sel.active.is_valid() || sel.ranges.iter().any(|r| !r.start.is_valid() || !r.end.is_valid()) {
@@ -570,9 +574,9 @@ fn watch_list(wb: &Workbook) -> Option<&str> {
     wb.names.iter().find(|n| n.name == WATCH_NAME).map(|n| n.formula.as_str())
 }
 
-/// The workbook with view state (active sheet, scroll, active cell, Normal / Page Layout / Page
-/// Break Preview) and the Watch Window list reset: undo restores view state as it was, but
-/// switching sheets or views isn't an undoable edit.
+/// The workbook with view state (active sheet, scroll, active cell, zoom, Normal / Page Layout /
+/// Page Break Preview, Show page breaks) and the Watch Window list reset: undo restores view state as it was, but
+/// switching sheets, zooming or switching views isn't an undoable edit.
 fn canonical(wb: &Workbook) -> Workbook {
     let mut wb = wb.clone();
     wb.set_active_sheet(0);
@@ -581,7 +585,10 @@ fn canonical(wb: &Workbook) -> Workbook {
         let sh = Arc::make_mut(sh);
         sh.view_active = CellRef::default();
         sh.view_top_left = CellRef::default();
+        sh.zoom = 100;
         sh.view = SheetViewMode::Normal;
+        // Page Break Preview turns Show page breaks on, a display option that isn't an edit either.
+        sh.show_page_breaks = false;
     }
     wb
 }
@@ -1262,16 +1269,25 @@ fn redo_stops_at_the_oldest_step_its_history_kept() {
 /// the structure invariants in bounded time. (In the fuzz, one `edit.selectAll` was enough: the
 /// preceding scenario had left exactly the current region selected. Two of them get there from
 /// any state, like pressing Ctrl+A twice.)
+///
+/// Uses `budget` rather than `sales`: after upstream #2331, Merge Across refuses a selection that
+/// intersects a table (`You can't merge cells in a table.`), and `sales` has one. The harness only
+/// fails the step on `EngineError::Internal`, so a refused merge would leave 0 merges and this
+/// assertion would fail without explaining why. `budget` has no table, so the whole-sheet merge
+/// across still builds one merge per row.
 #[test]
 fn merge_across_a_selected_whole_sheet_checks_overlaps_in_bounded_time() {
-    let mut h = Harness::new("sales");
+    let mut h = Harness::new("budget");
     if let Err(f) = h.step(0, "edit.selectAll", &json!({})) {
         panic!("{f:?}");
     }
     if let Err(f) = h.step(1, "edit.selectAll", &json!({})) {
         panic!("{f:?}");
     }
-    if let Err(f) = h.step(2, "home.mergeAcross", &json!({})) {
+    // Assert the command itself: the harness ignores non-Internal execute errors.
+    h.s.execute("home.mergeAcross", json!({})).expect("Merge Across on a whole sheet without a table");
+    h.s.take_ui_requests();
+    if let Err(f) = h.check_state(2) {
         panic!("{f:?}");
     }
     let d = h.s.doc().expect("document");

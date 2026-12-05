@@ -53,4 +53,8 @@ PY
 
 mkdir -p "$DIR/hicolor/scalable/apps"
 cp "$DIR/$APP.svg" "$DIR/hicolor/scalable/apps/$ID.svg"
+
+# Nightly derivatives are a separate set. They are not the Mirai Calc masters above.
+python3 "$ROOT/packaging/nightly-icons.py"
+
 echo "icons written to $DIR"

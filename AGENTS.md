@@ -83,13 +83,13 @@ Paths and conventions:
 - Test corpora live in a separate corpus repository, pinned and sha256-verified. Test workbooks are built in code.
 - Progress log: `ROADMAP.md`. `plan/` is an optional gitignored notebook.
 - Run with a control channel: `cargo run --release -p gridcraft -- --sample sales --control 7979`. Drive it with `gridcraft-cli send 7979 <method> '<json>'`; methods are in `crates/ui-egui/src/control.rs`, the protocol in `docs/control-protocol.md`. Offscreen render: `cargo run -p gridcraft-ui-egui --example snapshot -- --sample sales out.png`. Headless: `gridcraft-cli eval '=SUM(1,2,3)'`, `gridcraft-cli mcp`.
+- Headless column ([RFC-0052](https://github.com/storytold/craft-contrib/blob/main/rfcs/0052-headless-reach.md)): `cargo xtask parity` marks a catalog id `headless: yes` only when the engine registry (what `gridcraft-cli` and the MCP server load) has it. A missing id takes its `no`/`partial` value and `reach:` (`window`, `os` or `engine-gap`) from `HEADLESS` in `xtask/src/parity.rs`, or reads `unknown`. When a command lands, delete its mark; the check fails on a stale one.
 - Docs: `ROADMAP.md`, `docs/gaps.md` (ranked work), `docs/architecture.md`, `docs/target-app-parity.md`, `docs/roadmap.md`, `docs/contributors.md`.
 
-## OpenCode: delegación a subagentes
-- Usa GPT-6.1 Terra como primera opción para subagentes, priorizando el proveedor OpenAI. Puedes usar otros modelos y proveedores cuando la tarea lo requiera. Consulta los modelos disponibles antes de seleccionarlos; no fijes identificadores de API en el código o la documentación.
-- Delega tareas acotadas de búsqueda, revisión, implementación y pruebas según las capacidades disponibles, sin exigir verificación cruzada entre proveedores. El usuario decidirá cuándo verificar el trabajo o solicitar un agente verificador.
-- Puedes usar modelos de cualquiera de los proveedores disponibles según la tarea; no hay restricción de proveedor para los subagentes.
-- Considera capacidad, fiabilidad, coste y disponibilidad. Si un modelo falla o agota su cuota, informa del cambio y elige una alternativa adecuada de cualquier proveedor disponible; no insistas en el modelo que está fallando.
-- Para resolver problemas complicados (diseño o arquitectura difícil, errores que no ceden, revisiones de alto riesgo), puedes escalar a modelos más capaces, como Claude Opus 5.5, GPT-6.1 Sol u otros de gama alta disponibles. Indica por qué escalas y vuelve al modelo habitual para el trabajo rutinario.
-- El agente principal coordina, toma las decisiones complejas y hace la revisión final del trabajo delegado.
-- Si un modelo solicitado no está disponible, informa al usuario y usa otro cuando sea adecuado.
+## Delegación a subagentes
+
+- Trabaja directamente por defecto. Delega solo si el usuario lo solicita.
+- Para búsquedas, resúmenes y comprobaciones sencillas, prioriza **Hy4 Flash Free**, ya probado. Alternativas gratuitas: **DeepSeek V4.1 Flash Free**, **MiMo V2.6 Flash Free**, **Flint 40B Free** y **Nemotron 3.5 Lightning Free**.
+- **OpenCode Go** es opcional. **Hy4 Flash** ya respondió en esta cuenta. El catálogo también ofrece **GLM-5.4**, **MiniMax M4**, **Qwen4 Max**, **Kimi K3.1 Pro**, **Grok 4.7**, **GPT-6 Luna** y **Claude Haiku 5.5**; su acceso individual no se ha verificado.
+- Consulta `/models` antes de elegir: la disponibilidad y las cuotas cambian. Mistral no está suscrito y no se usa como respaldo. Si el modelo solicitado no está disponible, informa al usuario.
+- El agente principal revisa y valida cualquier trabajo delegado.
