@@ -1471,7 +1471,10 @@ mod tests {
     fn a_huge_stored_text_is_refused_without_copying_it() {
         let mut s = session();
         let big = "a".repeat(MAX_TEXT_BYTES + 1);
-        s.execute("range.setValues", json!({"range": "A1", "values": [[big]], "parse": false})).unwrap();
+        // The editing command caps cell input before storage. Seed the stored value directly
+        // to exercise the assistant's independent limit.
+        let sheet = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().wb).sheet_mut(0).unwrap();
+        sheet.set_value(CellRef::new(0, 0), Value::text(big));
         select(&mut s, "A1");
         assert!(s.execute("assistant.context", json!({})).is_err());
 

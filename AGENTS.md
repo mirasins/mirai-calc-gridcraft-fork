@@ -86,11 +86,8 @@ Paths and conventions:
 - Headless column ([RFC-0052](https://github.com/storytold/craft-contrib/blob/main/rfcs/0052-headless-reach.md)): `cargo xtask parity` marks a catalog id `headless: yes` only when the engine registry (what `gridcraft-cli` and the MCP server load) has it. A missing id takes its `no`/`partial` value and `reach:` (`window`, `os` or `engine-gap`) from `HEADLESS` in `xtask/src/parity.rs`, or reads `unknown`. When a command lands, delete its mark; the check fails on a stale one.
 - Docs: `ROADMAP.md`, `docs/gaps.md` (ranked work), `docs/architecture.md`, `docs/target-app-parity.md`, `docs/roadmap.md`, `docs/contributors.md`.
 
-## OpenCode: delegación a subagentes
-- Usa GPT-6.1 Terra como primera opción para subagentes, priorizando el proveedor OpenAI. Puedes usar otros modelos y proveedores cuando la tarea lo requiera. Consulta los modelos disponibles antes de seleccionarlos; no fijes identificadores de API en el código o la documentación.
-- Delega tareas acotadas de búsqueda, revisión, implementación y pruebas según las capacidades disponibles, sin exigir verificación cruzada entre proveedores. El usuario decidirá cuándo verificar el trabajo o solicitar un agente verificador.
-- Puedes usar modelos de cualquiera de los proveedores disponibles según la tarea; no hay restricción de proveedor para los subagentes.
-- Considera capacidad, fiabilidad, coste y disponibilidad. Si un modelo falla o agota su cuota, informa del cambio y elige una alternativa adecuada de cualquier proveedor disponible; no insistas en el modelo que está fallando.
-- Para resolver problemas complicados (diseño o arquitectura difícil, errores que no ceden, revisiones de alto riesgo), puedes escalar a modelos más capaces, como Claude Opus 5.5, GPT-6.1 Sol u otros de gama alta disponibles. Indica por qué escalas y vuelve al modelo habitual para el trabajo rutinario.
-- El agente principal coordina, toma las decisiones complejas y hace la revisión final del trabajo delegado.
-- Si un modelo solicitado no está disponible, informa al usuario y usa otro cuando sea adecuado.
+## Delegación a subagentes
+
+- Trabaja directamente por defecto. Delega solo si el usuario lo solicita.
+- Comprueba los modelos disponibles. OpenCode Go no es la opción predeterminada y Mistral no está suscrito. Si la opción solicitada no está disponible, informa al usuario.
+- El agente principal revisa y valida cualquier trabajo delegado.
