@@ -1269,16 +1269,25 @@ fn redo_stops_at_the_oldest_step_its_history_kept() {
 /// the structure invariants in bounded time. (In the fuzz, one `edit.selectAll` was enough: the
 /// preceding scenario had left exactly the current region selected. Two of them get there from
 /// any state, like pressing Ctrl+A twice.)
+///
+/// Uses `budget` rather than `sales`: after upstream #2331, Merge Across refuses a selection that
+/// intersects a table (`You can't merge cells in a table.`), and `sales` has one. The harness only
+/// fails the step on `EngineError::Internal`, so a refused merge would leave 0 merges and this
+/// assertion would fail without explaining why. `budget` has no table, so the whole-sheet merge
+/// across still builds one merge per row.
 #[test]
 fn merge_across_a_selected_whole_sheet_checks_overlaps_in_bounded_time() {
-    let mut h = Harness::new("sales");
+    let mut h = Harness::new("budget");
     if let Err(f) = h.step(0, "edit.selectAll", &json!({})) {
         panic!("{f:?}");
     }
     if let Err(f) = h.step(1, "edit.selectAll", &json!({})) {
         panic!("{f:?}");
     }
-    if let Err(f) = h.step(2, "home.mergeAcross", &json!({})) {
+    // Assert the command itself: the harness ignores non-Internal execute errors.
+    h.s.execute("home.mergeAcross", json!({})).expect("Merge Across on a whole sheet without a table");
+    h.s.take_ui_requests();
+    if let Err(f) = h.check_state(2) {
         panic!("{f:?}");
     }
     let d = h.s.doc().expect("document");
