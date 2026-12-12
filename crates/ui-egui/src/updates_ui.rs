@@ -3,13 +3,88 @@
 //! itself is `craft_update::updater::Updater`; its dialogs run on the app's
 //! [`DialogHost`](craft_ui::dialog::DialogHost).
 
-use craft_ui::dialog::DialogResult;
-use craft_update::stack_dialogs::{CheckChoice, UpdateCheckDialog};
+use craft_theme::variant::Tone;
+use craft_ui::buttons::Link;
+use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
+use craft_ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog};
+use craft_ui::display::{Shade, Text};
+use craft_ui::layout_components::{Row, Stack};
+use craft_ui::notices::Notice;
+use craft_ui::runtime::env::Env;
+use craft_ui::runtime::focus::Initial;
+use craft_ui::runtime::words::CommonWords;
+use craft_ui::sections::{DialogRole, FooterButton};
+use craft_update::stack_dialogs::{CheckChoice, UpdateCheckDialog as SharedUpdateCheckDialog, UpdateWords};
 use craft_update::updater::{Action, Status, Updater};
 
 use crate::SheetApp;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+// The shared dialog derives its failure hyperlink from the upstream app catalog.
+// Keep its usual states, but draw the fork's own link for failure and rate limiting.
+#[derive(craft_ui::contract::Pattern)]
+struct UpdateCheckDialog {
+    shared: SharedUpdateCheckDialog,
+    status: Status,
+    open: bool,
+}
+
+impl UpdateCheckDialog {
+    fn new(version: &str) -> Self {
+        Self { shared: SharedUpdateCheckDialog::new(version), status: Status::Checking, open: true }
+    }
+
+    fn set_status(&mut self, status: Status) {
+        self.shared.set_status(status.clone());
+        self.status = status;
+    }
+}
+
+impl StackDialog for UpdateCheckDialog {
+    type Result = CheckChoice;
+
+    fn id(&self) -> DialogId {
+        self.shared.id()
+    }
+
+    fn modeless(&self) -> bool {
+        self.shared.modeless()
+    }
+
+    fn confirm(&mut self, ctx: &egui::Context) -> Option<CheckChoice> {
+        self.shared.confirm(ctx)
+    }
+
+    fn show(&mut self, ui: &mut egui::Ui, stack: &DialogStack) -> Option<DialogResult<CheckChoice>> {
+        let env = Env::of(ui);
+        let words = env.words::<UpdateWords>();
+        let failure: craft_ui::runtime::env::Label = match &self.status {
+            Status::Failed(reason) => reason.clone().into(),
+            Status::RateLimited => words.rate_limited.clone(),
+            _ => return self.shared.show(ui, stack),
+        };
+        let ok = env.words::<CommonWords>().ok.clone();
+        let url = crate::UPDATE_APP.releases_url();
+        let shown = Dialog::prompt(words.check_title.clone())
+            .buttons([FooterButton::new(ok, DialogRole::Accept), FooterButton::new(words.check_again.clone(), DialogRole::Other)])
+            .initial_focus(Initial::Default)
+            .close_on_enter(true)
+            .opened(Bind::bound(&mut self.open))
+            .show(ui, |ui, _| {
+                Stack::new().show(ui, |ui, _| {
+                    Text::new(format!("{} v{VERSION}", crate::channel::name())).show(ui);
+                    Notice::new(Tone::Bad, failure.clone()).title(words.failed.clone()).show(ui);
+                    Row::new().wrap(true).show(ui, |ui, _| {
+                        Text::new(words.releases_listed.clone()).shade(Shade::Muted).show(ui);
+                        Link::new(url.clone()).url(url.clone()).show(ui);
+                    });
+                });
+            });
+        shown.output.closed?;
+        Some(DialogResult::Ok(if shown.output.picked == Some(1) { CheckChoice::CheckAgain } else { CheckChoice::Close }))
+    }
+}
 
 pub(crate) struct Runtime {
     updater: Updater,
@@ -92,9 +167,16 @@ pub(crate) fn show(app: &mut SheetApp, ctx: &egui::Context) {
     }
     if let Some(dialog) = dialogs.get_mut::<UpdateCheckDialog>() {
         dialog.set_status(status);
-        dialog.set_installing(installing);
-        dialog.set_message(message);
+        dialog.shared.set_installing(installing);
+        dialog.shared.set_message(message);
     }
+}
+
+/// The result dialog links to the release list on failure and rate limiting. An available
+/// release instead opens the shared UpdatePromptDialog.
+pub(crate) fn result_releases_link(app: &SheetApp) -> Option<String> {
+    (app.framework_dialogs.is_open::<UpdateCheckDialog>() && matches!(app.updates_rt.updater.status(), Status::Failed(_) | Status::RateLimited))
+        .then(|| crate::UPDATE_APP.releases_url())
 }
 
 fn open_url(app: &SheetApp, url: &str) {
@@ -105,7 +187,129 @@ fn open_url(app: &SheetApp, url: &str) {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use craft_ui::dialog::StartupStage;
+    use craft_update::{CheckError, release::Release, stack_dialogs::UpdatePromptDialog};
+    use egui::accesskit::{Action, ActionRequest, Role};
+    use egui::{Event, Modifiers, PointerButton};
+    use egui_kittest::kittest::{NodeT as _, Queryable as _};
+
     use super::*;
+
+    fn pending_urls(output: &egui::FullOutput) -> Vec<&str> {
+        output
+            .platform_output
+            .commands
+            .iter()
+            .filter_map(|command| match command {
+                egui::OutputCommand::OpenUrl(open) => Some(open.url.as_str()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn manual_update_check_links_open_through_the_host() {
+        const NOTES_URL: &str = "https://github.com/storytold/gridcraft/releases/tag/v99.0.0";
+        const OTHER_URL: &str = "https://github.com/storytold/gridcraft/issues";
+        let releases_url = crate::UPDATE_APP.releases_url();
+        let pins = std::env::temp_dir().join(format!("gridcraft-test-missing-update-pins-{}.json", std::process::id()));
+        let release = Release { tag: "v99.0.0".into(), html_url: NOTES_URL.into(), ..Default::default() };
+        let failure = "test update service unavailable";
+        let cases = [
+            (Ok(Some(release)), Status::Idle, "What's New", NOTES_URL),
+            (Err(CheckError::Failed(failure.into())), Status::Failed(failure.into()), releases_url.as_str(), releases_url.as_str()),
+            (Err(CheckError::RateLimited), Status::RateLimited, releases_url.as_str(), releases_url.as_str()),
+        ];
+
+        for (answer, status, label, expected_url) in cases {
+            let opened = Rc::new(RefCell::new(Vec::new()));
+            let sink = Rc::clone(&opened);
+            let services = crate::Services { open_url: Some(Box::new(move |url| sink.borrow_mut().push(url.to_owned()))), ..Default::default() };
+            let mut app = SheetApp::new(gridcraft_engine::Session::new(), services);
+            app.updates_rt.updater = Updater::new(&crate::UPDATE_APP, VERSION).with_pins_path(&pins).with_source(Arc::new(move || answer.clone()));
+            app.run_or_alert("help.checkForUpdates", serde_json::json!({}));
+            let ctx = egui::Context::default();
+            crate::framework::install_headless(&ctx);
+            app.before_input(&ctx);
+            let mut harness = egui_kittest::Harness::builder().with_size(egui::vec2(800.0, 600.0)).with_context(ctx).build_ui_state(
+                |ui, app: &mut SheetApp| {
+                    tick(app, ui.ctx());
+                    show(app, ui.ctx());
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(expected_url));
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(OTHER_URL));
+                    app.run_framework_dialogs(ui);
+                },
+                app,
+            );
+
+            let deadline = crate::monotonic_ms() + 5_000.0;
+            while harness.query_by_label(label).is_none() {
+                assert!(crate::monotonic_ms() < deadline, "the manual check did not show {label} for {status:?}");
+                std::thread::sleep(Duration::from_millis(5));
+                harness.run();
+            }
+            harness.run_steps(2);
+            assert_eq!(harness.state().updates_rt.updater.status(), &status);
+            let available = status == Status::Idle;
+            assert_eq!(harness.state().framework_dialogs.is_open::<UpdatePromptDialog>(), available);
+            assert_eq!(harness.state().framework_dialogs.is_open::<UpdateCheckDialog>(), !available);
+            assert!(opened.borrow().is_empty());
+
+            harness.state_mut().synthetic_pending = true;
+            harness.get_by_label(label).click();
+            harness.run();
+            assert!(opened.borrow().is_empty(), "synthetic input cannot open links: {status:?}");
+
+            harness.state_mut().synthetic_pending = false;
+            harness.get_by_label(label).click();
+            harness.run();
+            assert_eq!(opened.borrow().as_slice(), [expected_url], "{status:?}");
+
+            assert_eq!(pending_urls(harness.output()), [expected_url, OTHER_URL], "only the dialog link should be consumed");
+            harness.run();
+            assert_eq!(opened.borrow().as_slice(), [expected_url], "the dialog link must not replay");
+
+            if available {
+                continue;
+            }
+            opened.borrow_mut().clear();
+            let click_link = matches!(status, Status::Failed(_));
+            if click_link {
+                let pos = harness.get_by_role_and_label(Role::Link, label).rect().center();
+                harness.input_mut().events.push(Event::PointerMoved(pos));
+                harness.step();
+                let pointer = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+                harness.input_mut().events.push(pointer(true));
+                harness.step();
+                harness.input_mut().events.push(pointer(false));
+            }
+            // Open the queued prompt on the pass that closes the result, without clicking its link.
+            let queued_release = Release { tag: "v99.0.0".into(), html_url: NOTES_URL.into(), ..Default::default() };
+            harness.state_mut().framework_dialogs.enqueue(StartupStage::Update, UpdatePromptDialog::new(queued_release, VERSION, false));
+            // Batch the real link release (if any) with the dialog's real OK action. Kittest's
+            // queued node clicks would otherwise deliver each event in a separate frame.
+            let (target_node, target_tree) = harness.get_by_role_and_label(Role::Button, "OK").accesskit_node().locate();
+            harness.input_mut().events.push(Event::AccessKitActionRequest(ActionRequest {
+                action: Action::Click,
+                target_node,
+                target_tree,
+                data: None,
+            }));
+            harness.step();
+            assert!(!harness.state().framework_dialogs.is_open::<UpdateCheckDialog>(), "OK closes the result in this pass");
+            assert!(harness.state().framework_dialogs.is_open::<UpdatePromptDialog>(), "the queued prompt opens in the same pass");
+            let expected_calls = if click_link { vec![expected_url] } else { Vec::new() };
+            assert_eq!(opened.borrow().as_slice(), expected_calls, "closing forwards only the actual link click: {status:?}");
+            assert_eq!(pending_urls(harness.output()), [expected_url, OTHER_URL], "earlier URL commands stay pending even when the dialog closes");
+            harness.run();
+            assert_eq!(opened.borrow().as_slice(), expected_calls, "close must not replay any link: {status:?}");
+        }
+    }
 
     #[test]
     fn result_window_shows_every_status_but_idle() {
