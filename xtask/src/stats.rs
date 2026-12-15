@@ -153,10 +153,14 @@ mod tests {
         let mut n = 0u32;
         loop {
             let dir = std::env::temp_dir().join(format!("xtask-stats-{tag}-{}-{n}", std::process::id()));
-            #[cfg_attr(not(unix), allow(unused_mut))]
-            let mut b = std::fs::DirBuilder::new();
+            let b = std::fs::DirBuilder::new();
             #[cfg(unix)]
-            std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
+            let b = {
+                use std::os::unix::fs::DirBuilderExt as _;
+                let mut b = b;
+                b.mode(0o700);
+                b
+            };
             match b.create(&dir) {
                 Ok(()) => return dir,
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}

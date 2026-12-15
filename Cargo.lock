@@ -2958,7 +2958,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft"
-version = "0.20.0-mirai.1"
+version = "0.20.0-mirai.2"
 dependencies = [
  "arboard",
  "chrono",
@@ -2990,7 +2990,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-assistant"
-version = "0.20.0-mirai.1"
+version = "0.20.0-mirai.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -2999,7 +2999,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-calc"
-version = "0.20.0-mirai.1"
+version = "0.20.0-mirai.2"
 dependencies = [
  "gridcraft-core",
  "gridcraft-formula",
@@ -3011,7 +3011,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-chart"
-version = "0.20.0-mirai.1"
+version = "0.20.0-mirai.2"
 dependencies = [
  "gridcraft-calc",
  "gridcraft-core",
@@ -3023,7 +3023,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-cli"
-version = "0.20.0-mirai.1"
+version = "0.20.0-mirai.2"
 dependencies = [
  "craft-control",
  "gridcraft-engine",
@@ -3037,7 +3037,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-core"
-version = "0.20.0-mirai.1"
+version = "0.20.0-mirai.2"
 dependencies = [
  "chrono",
  "js-sys",
@@ -3059,7 +3059,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-engine"
-version = "0.20.0-mirai.1"
+version = "0.20.0-mirai.2"
 dependencies = [
  "cap-std",
  "craft-csv",
@@ -3088,16 +3088,17 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-formula"
-version = "0.20.0-mirai.1"
+version = "0.20.0-mirai.2"
 dependencies = [
  "gridcraft-core",
  "serde",
  "thiserror 2.0.21",
+ "unicode-general-category",
 ]
 
 [[package]]
 name = "gridcraft-functions"
-version = "0.20.0-mirai.1"
+version = "0.20.0-mirai.2"
 dependencies = [
  "gridcraft-core",
  "regex",
@@ -3105,7 +3106,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-math"
-version = "0.20.0-mirai.1"
+version = "0.20.0-mirai.2"
 dependencies = [
  "ratex-font",
  "ratex-layout",
@@ -3115,7 +3116,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-mcp"
-version = "0.20.0-mirai.1"
+version = "0.20.0-mirai.2"
 dependencies = [
  "craft-automation",
  "craft-control",
@@ -3129,7 +3130,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-model"
-version = "0.20.0-mirai.1"
+version = "0.20.0-mirai.2"
 dependencies = [
  "gridcraft-core",
  "gridcraft-formula",
@@ -3143,14 +3144,14 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-numfmt"
-version = "0.20.0-mirai.1"
+version = "0.20.0-mirai.2"
 dependencies = [
  "gridcraft-core",
 ]
 
 [[package]]
 name = "gridcraft-pdf"
-version = "0.20.0-mirai.1"
+version = "0.20.0-mirai.2"
 dependencies = [
  "craft-pdf",
  "craft-stream-codecs",
@@ -3162,7 +3163,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-sandbox"
-version = "0.20.0-mirai.1"
+version = "0.20.0-mirai.2"
 dependencies = [
  "landlock",
  "libc",
@@ -3173,7 +3174,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-ui-egui"
-version = "0.20.0-mirai.1"
+version = "0.20.0-mirai.2"
 dependencies = [
  "craft-automation",
  "craft-behavior",
@@ -3208,7 +3209,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-web"
-version = "0.20.0-mirai.1"
+version = "0.20.0-mirai.2"
 dependencies = [
  "craft-web-api",
  "craft-web-host",
@@ -3227,7 +3228,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-xlsx"
-version = "0.20.0-mirai.1"
+version = "0.20.0-mirai.2"
 dependencies = [
  "craft-cfb",
  "craft-csv",
@@ -8547,7 +8548,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "0.20.0-mirai.1"
+version = "0.20.0-mirai.2"
 dependencies = [
  "gridcraft-engine",
  "serde_json",
