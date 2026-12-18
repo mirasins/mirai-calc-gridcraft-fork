@@ -1313,7 +1313,7 @@ name = "craft-geom"
 version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=d525cf04982a102cd219b437c96f4823b831d436#d525cf04982a102cd219b437c96f4823b831d436"
 dependencies = [
- "kurbo",
+ "kurbo 0.13.1",
  "serde",
 ]
 
@@ -1491,7 +1491,7 @@ version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=d525cf04982a102cd219b437c96f4823b831d436#d525cf04982a102cd219b437c96f4823b831d436"
 dependencies = [
  "craft-geom",
- "kurbo",
+ "kurbo 0.13.1",
  "linesweeper",
  "thiserror 2.0.21",
 ]
@@ -1648,7 +1648,7 @@ dependencies = [
  "resvg 0.48.1",
  "roxmltree 0.21.2",
  "thiserror 2.0.21",
- "usvg",
+ "usvg 0.48.1",
 ]
 
 [[package]]
