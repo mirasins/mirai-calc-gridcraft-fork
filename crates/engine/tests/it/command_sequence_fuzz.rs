@@ -67,6 +67,7 @@ const EXCLUDED: &[(&str, &str)] = &[
     ("assistant.context", "requires a selected-cell snapshot; covered by dedicated assistant tests"),
     ("assistant.apply", "requires a validated context snapshot; covered by dedicated assistant tests"),
     ("assistant.freeArea", "read-only layout query; covered by dedicated assistant tests"),
+    ("app.region", "runtime formula interpretation changes values outside undo and is not saved in XLSX; covered by regional date tests"),
 ];
 
 // ---------------------------------------------------------------- deterministic randomness
