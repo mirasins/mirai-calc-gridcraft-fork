@@ -566,7 +566,18 @@ fn file_options_opens_the_options_page_and_pages_are_reachable_by_command() {
 /// "Display options for this worksheet").
 #[test]
 fn options_show_page_breaks_switches_the_active_sheet() {
-    let mut h = harness(Services::default());
+    let mut session = Session::new();
+    session.new_workbook();
+    // The new General controls push worksheet options below the default test viewport.
+    let mut h = crate::common::builder().with_size(egui::vec2(1200.0, 1400.0)).build_ui_state(
+        |ui, app: &mut SheetApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        crate::common::prepare(SheetApp::new(session, Services::default())),
+    );
+    h.run_steps(4);
     let on = |h: &egui_kittest::Harness<'static, SheetApp>| h.state().session.active().unwrap().wb.active().unwrap().show_page_breaks;
     h.state_mut().run("view.pageBreakPreview", serde_json::json!({})).unwrap();
     h.state_mut().run("view.normal", serde_json::json!({})).unwrap();
