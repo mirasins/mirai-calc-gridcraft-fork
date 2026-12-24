@@ -287,6 +287,9 @@ pub struct SheetApp {
     /// Mirai Assistant state is transient and never stored with preferences or the workbook.
     pub assistant: assistant_pane::State,
     pub printing: printing::State,
+    /// File › Print's page range (Pages … to …), set there or by `ui.printSettings`. Each window
+    /// has its own, parked with its other interface state while another window is active.
+    pub print_pages: printing::PageRange,
     print_feedback_seen: Option<printing::Feedback>,
     /// Synthetic input from agents, one batch per step (drags need several steps).
     pub synthetic: std::collections::VecDeque<Vec<egui::Event>>,
